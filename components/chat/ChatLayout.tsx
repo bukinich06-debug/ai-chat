@@ -8,6 +8,8 @@ export interface ChatLayoutProps {
   inputValue: string;
   onInputChange: (value: string) => void;
   onSend: () => void;
+  disabled?: boolean;
+  loading?: boolean;
 }
 
 export function ChatLayout({
@@ -15,6 +17,8 @@ export function ChatLayout({
   inputValue,
   onInputChange,
   onSend,
+  disabled = false,
+  loading = false,
 }: ChatLayoutProps) {
   return (
     <div className="flex h-screen flex-col bg-background text-foreground font-sans">
@@ -26,11 +30,12 @@ export function ChatLayout({
           </p>
         </div>
       </header>
-      <MessageList messages={messages} />
+      <MessageList messages={messages} loading={loading} />
       <ChatInput
         value={inputValue}
         onChange={onInputChange}
         onSubmit={onSend}
+        disabled={disabled}
       />
     </div>
   );
