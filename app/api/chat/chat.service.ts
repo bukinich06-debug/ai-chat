@@ -43,30 +43,38 @@ const searchChunks = async (embedding: number[], topK: number): Promise<string[]
 /** Отправляет запрос в Ollama chat API с системным промптом и историей сообщений, возвращает текст ответа. */
 const chatWithOllama = async (
   systemPrompt: string,
-  messages: { role: string; content: string }[]
-): Promise<string> => {
+  messages: { role: string; content: string }[],
+  model: string
+): Promise<{ content: string; requestBody: object; responseBody: object }> => {
   const allMessages = [
     { role: "system" as const, content: systemPrompt },
     ...messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
   ];
+  const requestBody = { model, messages: allMessages, stream: false };
   const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: CHAT_MODEL, messages: allMessages, stream: false }),
+    body: JSON.stringify(requestBody),
   });
   if (!res.ok) {
     const t = await res.text();
     throw new Error(`Ollama chat failed: ${res.status} ${t}`);
   }
-  const json = (await res.json()) as { message?: { content?: string } };
-  return json.message?.content ?? "";
+  const json = (await res.json()) as { message?: { content?: string }; [key: string]: unknown };
+  return {
+    content: json.message?.content ?? "",
+    requestBody,
+    responseBody: json,
+  };
 };
 
 /**
  * Обрабатывает чат-запрос: RAG по последнему сообщению пользователя, формирует системный промпт
  * с контекстом и получает ответ от модели. Бросает Error("No user message"), если нет сообщения от user.
  */
-export const processChat = async (messages: ChatMessage[]): Promise<{ content: string }> => {
+export const processChat = async (
+  messages: ChatMessage[]
+): Promise<{ content: string; ollamaRequest?: object; ollamaResponse?: object }> => {
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const queryText = lastUser?.content?.trim();
   if (!queryText) {
@@ -92,7 +100,11 @@ export const processChat = async (messages: ChatMessage[]): Promise<{ content: s
     contextBlock;
 
   const chatMessages = messages.map((m) => ({ role: m.role, content: m.content }));
-  const content = await chatWithOllama(systemPrompt, chatMessages);
+  const { content, requestBody, responseBody } = await chatWithOllama(
+    systemPrompt,
+    chatMessages,
+    CHAT_MODEL
+  );
 
-  return { content };
+  return { content, ollamaRequest: requestBody, ollamaResponse: responseBody };
 };

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import type { Message } from "@/components/chat/MessageList";
+import { useCallback, useState } from "react";
 
 function generateId() {
   return Math.random().toString(36).slice(2);
@@ -26,6 +26,7 @@ export default function Home() {
     setLoading(true);
 
     const messageList = [...messages, userMessage];
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -34,7 +35,9 @@ export default function Home() {
           messages: messageList.map((m) => ({ id: m.id, role: m.role, content: m.content })),
         }),
       });
+
       const data = await res.json();
+
       if (!res.ok) {
         const assistantMessage: Message = {
           id: generateId(),
@@ -44,11 +47,17 @@ export default function Home() {
         setMessages((prev) => [...prev, assistantMessage]);
         return;
       }
+
+      if (data.ollamaRequest != null) console.log("[Ollama request JSON]", data.ollamaRequest);
+      if (data.ollamaResponse != null)
+        console.log("[Ollama response JSON]", data.ollamaResponse);
+
       const assistantMessage: Message = {
         id: generateId(),
         role: "assistant",
         content: data.content ?? "",
       };
+
       setMessages((prev) => [...prev, assistantMessage]);
     } catch {
       const assistantMessage: Message = {
@@ -56,6 +65,7 @@ export default function Home() {
         role: "assistant",
         content: "Не удалось отправить сообщение. Проверьте сеть и сервер.",
       };
+
       setMessages((prev) => [...prev, assistantMessage]);
     } finally {
       setLoading(false);
