@@ -11,6 +11,10 @@ import { buildRagQueryPlan } from "./query-plan";
 
 const DEFAULT_EMBED_MODEL = process.env.EMBED_MODEL ?? "nomic-embed-text";
 const RAG_TOP_K = Math.min(Math.max(parseInt(process.env.RAG_TOP_K ?? "5", 10), 1), 20);
+const CHUNKS_TABLE = process.env.CHUNKS_TABLE ?? "chunks";
+if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(CHUNKS_TABLE)) {
+  throw new Error("CHUNKS_TABLE must be a valid SQL identifier (e.g. chunks or chunks_384)");
+}
 
 type RagChunkRow = {
   id: number;
@@ -80,7 +84,7 @@ async function searchChunksByKeyword(
   const trimmed = normalizeWhitespace(keyword);
   if (!trimmed || trimmed.length < 2) return [];
   const result = await client.query<RagChunkRow>(
-    "SELECT id, content, metadata FROM chunks WHERE POSITION(LOWER($1) IN LOWER(COALESCE(content, '') || ' ' || COALESCE(metadata::text, ''))) > 0 LIMIT $2",
+    `SELECT id, content, metadata FROM ${CHUNKS_TABLE} WHERE POSITION(LOWER($1) IN LOWER(COALESCE(content, '') || ' ' || COALESCE(metadata::text, ''))) > 0 LIMIT $2`,
     [trimmed, limit]
   );
   return result.rows.map((row) => ({

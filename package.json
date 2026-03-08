@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "ingest": "tsx scripts/ingest.ts",
+    "rembed": "tsx scripts/rembed.ts",
     "benchmark:embeddings": "tsx scripts/benchmark-embeddings.ts"
   },
   "dependencies": {
