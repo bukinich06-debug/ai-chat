@@ -7,6 +7,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as ChatRequestBody;
     const messages = body.messages ?? [];
+
     if (messages.length === 0) {
       return NextResponse.json(
         { error: "No user message" },
@@ -15,9 +16,11 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await processChat(messages);
+
     return NextResponse.json(result);
   } catch (err) {
     console.error("Chat API error:", err);
+
     const message = err instanceof Error ? err.message : "Unknown error";
     if (message === "No user message") {
       return NextResponse.json(
@@ -25,6 +28,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
     return NextResponse.json(
       { error: message, content: "Не удалось получить ответ. Проверьте Ollama и подключение к БД." },
       { status: 500 }
