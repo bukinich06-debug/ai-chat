@@ -22,7 +22,7 @@ export function MessageBubble({ role, content }: MessageBubbleProps) {
             : "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700/80 rounded-bl-md"
         }`}
       >
-        {content}
+        <span className="whitespace-pre-wrap break-words">{content}</span>
       </div>
     </div>
   );
