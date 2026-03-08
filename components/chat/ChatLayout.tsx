@@ -21,7 +21,7 @@ export function ChatLayout({
   loading = false,
 }: ChatLayoutProps) {
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground font-sans">
+    <div className="flex h-full flex-col bg-background text-foreground font-sans">
       <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
         <div className="mx-auto max-w-3xl">
           <h1 className="text-lg font-semibold tracking-tight">Chat</h1>

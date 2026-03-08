@@ -1,6 +1,7 @@
 "use client";
 
 import { ChatLayout } from "@/components/chat/ChatLayout";
+import { RagSearchTest } from "@/components/chat/RagSearchTest";
 import type { Message } from "@/components/chat/MessageList";
 import { useCallback, useState } from "react";
 
@@ -8,7 +9,10 @@ function generateId() {
   return Math.random().toString(36).slice(2);
 }
 
+type TabId = "chat" | "search";
+
 export default function Home() {
+  const [activeTab, setActiveTab] = useState<TabId>("chat");
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
@@ -73,13 +77,46 @@ export default function Home() {
   }, [inputValue, messages, loading]);
 
   return (
-    <ChatLayout
-      messages={messages}
-      inputValue={inputValue}
-      onInputChange={setInputValue}
-      onSend={handleSend}
-      disabled={loading}
-      loading={loading}
-    />
+    <div className="flex h-screen flex-col bg-background text-foreground">
+      <header className="shrink-0 border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
+        <div className="mx-auto max-w-3xl flex gap-6">
+          <button
+            type="button"
+            onClick={() => setActiveTab("chat")}
+            className={`text-sm font-medium transition-colors ${
+              activeTab === "chat"
+                ? "text-(--chat-accent)"
+                : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            Чат
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("search")}
+            className={`text-sm font-medium transition-colors ${
+              activeTab === "search"
+                ? "text-(--chat-accent)"
+                : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            Тест поиска
+          </button>
+        </div>
+      </header>
+      <div className="flex-1 min-h-0">
+        {activeTab === "chat" && (
+          <ChatLayout
+            messages={messages}
+            inputValue={inputValue}
+            onInputChange={setInputValue}
+            onSend={handleSend}
+            disabled={loading}
+            loading={loading}
+          />
+        )}
+        {activeTab === "search" && <RagSearchTest />}
+      </div>
+    </div>
   );
 }
