@@ -34,6 +34,7 @@ export function RagSearchTest() {
   const [query, setQuery] = useState("");
   const [chunks, setChunks] = useState<SearchChunk[]>([]);
   const [diagnostics, setDiagnostics] = useState<SearchDiagnostics | null>(null);
+  const [vec, setVec] = useState<string | null>(null);
   const [searchState, setSearchState] = useState<SearchState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function RagSearchTest() {
     setErrorMessage(null);
     setAnswer(null);
     setDiagnostics(null);
+    setVec(null);
     try {
       const res = await fetch("/api/search", {
         method: "POST",
@@ -57,16 +59,19 @@ export function RagSearchTest() {
         setErrorMessage(data.error ?? "Ошибка запроса");
         setChunks([]);
         setDiagnostics(null);
+        setVec(null);
         setSearchState("error");
         return;
       }
       setChunks(data.chunks ?? []);
       setDiagnostics(data.diagnostics ?? null);
+      setVec(data.vec ?? null);
       setSearchState("result");
     } catch {
       setErrorMessage("Не удалось выполнить поиск. Проверьте сеть и сервер.");
       setChunks([]);
       setDiagnostics(null);
+      setVec(null);
       setSearchState("error");
     }
   }, [query]);
@@ -190,6 +195,11 @@ export function RagSearchTest() {
               <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                 Найдено чанков: {chunks.length}
               </p>
+              {vec != null && (
+                <pre className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 break-all whitespace-pre-wrap">
+                  {vec}
+                </pre>
+              )}
               {chunks.length === 0 ? (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   По запросу чанки не найдены.

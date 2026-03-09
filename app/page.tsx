@@ -2,6 +2,8 @@
 
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { RagSearchTest } from "@/components/chat/RagSearchTest";
+import { EmbedSearchTest } from "@/components/chat/EmbedSearchTest";
+import { EmbedSearchTest1024 } from "@/components/chat/EmbedSearchTest1024";
 import type { Message } from "@/components/chat/MessageList";
 import { useCallback, useState } from "react";
 
@@ -9,7 +11,7 @@ function generateId() {
   return Math.random().toString(36).slice(2);
 }
 
-type TabId = "chat" | "search";
+type TabId = "chat" | "search" | "embed-search" | "embed-search-1024";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<TabId>("chat");
@@ -102,6 +104,28 @@ export default function Home() {
           >
             Тест поиска
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("embed-search")}
+            className={`text-sm font-medium transition-colors ${
+              activeTab === "embed-search"
+                ? "text-(--chat-accent)"
+                : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            Прямой поиск (chunks_384)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("embed-search-1024")}
+            className={`text-sm font-medium transition-colors ${
+              activeTab === "embed-search-1024"
+                ? "text-(--chat-accent)"
+                : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            Прямой поиск (chunks_1024)
+          </button>
         </div>
       </header>
       <div className="flex-1 min-h-0">
@@ -116,6 +140,8 @@ export default function Home() {
           />
         )}
         {activeTab === "search" && <RagSearchTest />}
+        {activeTab === "embed-search" && <EmbedSearchTest />}
+        {activeTab === "embed-search-1024" && <EmbedSearchTest1024 />}
       </div>
     </div>
   );

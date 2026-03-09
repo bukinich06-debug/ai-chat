@@ -9,6 +9,7 @@
     "lint": "eslint",
     "ingest": "tsx scripts/ingest.ts",
     "rembed": "tsx scripts/rembed.ts",
+    "rembed:1024": "tsx scripts/rembed-1024.ts",
     "benchmark:embeddings": "tsx scripts/benchmark-embeddings.ts"
   },
   "dependencies": {
