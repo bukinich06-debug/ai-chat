@@ -5,6 +5,7 @@
 
 import { Client } from "pg";
 import { defaultEmbeddingProvider } from "@/lib/embeddings";
+import { formatChunkForContext } from "@/lib/format-chunk";
 import { defaultVectorSearchProvider } from "@/lib/vector-search";
 import type { ChunkMetadata, RagChunkMatch, RagQueryPlan, RetrievalOptions } from "./types";
 import { buildRagQueryPlan } from "./query-plan";
@@ -165,25 +166,6 @@ function rerankCandidate(candidate: Candidate, plan: RagQueryPlan): Candidate {
   candidate.tokenScore = tokenScore;
   candidate.score = candidate.keywordScore + candidate.vectorScore + tokenScore + metadataBoost + navigationBoost;
   return candidate;
-}
-
-/** Форматирует чанк для подстановки в контекст LLM. */
-export function formatChunkForContext(match: Pick<RagChunkMatch, "content" | "metadata">): string {
-  const lines: string[] = [];
-  const metadata = match.metadata;
-  if (metadata?.title) lines.push(`Заголовок: ${metadata.title}`);
-  if (metadata?.heading) lines.push(`Раздел: ${metadata.heading}`);
-  if (metadata?.path) lines.push(`Путь: ${metadata.path}`);
-  if (metadata?.breadcrumbs) {
-    const breadcrumbs = Array.isArray(metadata.breadcrumbs)
-      ? metadata.breadcrumbs.map((item) => String(item)).join(" → ")
-      : String(metadata.breadcrumbs);
-    if (breadcrumbs.trim()) lines.push(`Навигация: ${breadcrumbs.trim()}`);
-  }
-  if (metadata?.page != null) lines.push(`Страница: ${metadata.page}`);
-  if (metadata?.source) lines.push(`Источник: ${metadata.source}`);
-  lines.push(match.content);
-  return lines.join("\n");
 }
 
 /**

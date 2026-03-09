@@ -1,8 +1,8 @@
-import { defaultRetrievalProvider, formatChunkForContext } from "@/lib/rag-search";
+import { formatChunkForContext } from "@/lib/format-chunk";
+import { searchChunks1024 } from "@/lib/semantic-search-1024";
 
 const OLLAMA_HOST = process.env.OLLAMA_HOST ?? "http://localhost:11434";
 const CHAT_MODEL = process.env.CHAT_MODEL ?? "llama3.2";
-const RAG_TOP_K = Math.min(Math.max(parseInt(process.env.RAG_TOP_K ?? "5", 10), 1), 20);
 
 export type ChatMessage = { id: string; role: string; content: string };
 
@@ -58,10 +58,11 @@ export const processChat = async (
 
   let contextParts: string[] = [];
   try {
-    const matches = await defaultRetrievalProvider.search(queryText, { topK: RAG_TOP_K });
-    contextParts = matches.map((m) => formatChunkForContext(m));
+    const topK = Number(process.env.RAG_TOP_K);
+    const { chunks } = await searchChunks1024(queryText, topK);
+    contextParts = chunks.map((chunk) => formatChunkForContext(chunk));
   } catch (error) {
-    console.error("Ошибка RAG-поиска:", error);
+    console.error("Ошибка семантического поиска (chunks_1024):", error);
   }
 
   const contextBlock =

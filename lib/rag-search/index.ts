@@ -13,7 +13,8 @@ export type {
 } from "./types";
 
 export { buildRagQueryPlan } from "./query-plan";
-export { searchRagMatches, searchRagChunks, formatChunkForContext } from "./hybrid-retrieval";
+export { searchRagMatches, searchRagChunks } from "./hybrid-retrieval";
+export { formatChunkForContext } from "@/lib/format-chunk";
 
 import type { RetrievalProvider, RetrievalOptions, RagChunkMatch } from "./types";
 import { searchRagMatches } from "./hybrid-retrieval";
