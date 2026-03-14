@@ -1,17 +1,57 @@
 /**
- * Ingest script: read JSON chunks → get embeddings via embedding provider → store in PostgreSQL.
+ * Ingest script: read JSON chunks → get embeddings from external embed service (same as rembed:1024)
+ * → store in PostgreSQL table chunks_1024.
  * Usage: npm run ingest [path-to-chunks.json]
  * Default path: ./chunks.json
  *
  * Required env: DATABASE_URL (from .env / .env.local when running via npm run ingest).
- * Optional: OLLAMA_HOST, EMBED_MODEL (for default Ollama provider); or use another provider in lib/embeddings.
+ * Optional: EMBED_SERVICE_URL (default http://127.0.0.1:8000)
+ *
+ * Expects embed service: POST { "text": "...", "role": "passage" } → "embedding": number[] or "embeddings": number[][]
+ * (1024-dim for multilingual-e5-large-instruct). Creates chunks_1024 if it does not exist.
  */
 
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Client } from "pg";
-import { defaultEmbeddingProvider } from "../lib/embeddings";
 import { toVectorLiteral } from "../lib/vector-search";
+
+const EMBED_DIM = 1024;
+const EMBED_SERVICE_URL = (process.env.EMBED_SERVICE_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const EMBED_PATH = `${EMBED_SERVICE_URL}/embed`;
+
+type EmbedResponse =
+  | { embedding: number[] }
+  | { embeddings: number[][] };
+
+async function getEmbedding(text: string): Promise<number[]> {
+  const res = await fetch(EMBED_PATH, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, role: "passage" }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Embed service error ${res.status}: ${body}`);
+  }
+  const json = (await res.json()) as EmbedResponse;
+  let embedding: number[];
+  if (Array.isArray((json as { embedding?: number[] }).embedding)) {
+    embedding = (json as { embedding: number[] }).embedding;
+  } else if (Array.isArray((json as { embeddings?: number[][] }).embeddings)) {
+    const arr = (json as { embeddings: number[][] }).embeddings;
+    if (arr.length === 0) throw new Error("Embed service returned empty embeddings array");
+    embedding = arr[0];
+  } else {
+    throw new Error("Embed response must contain 'embedding' or 'embeddings'");
+  }
+  if (embedding.length !== EMBED_DIM) {
+    throw new Error(
+      `Embed service returned vector length ${embedding.length}, expected ${EMBED_DIM} (multilingual-e5-large-instruct)`
+    );
+  }
+  return embedding;
+}
 
 // Load .env and .env.local so DATABASE_URL etc. are set when running via tsx (not Next.js)
 function loadEnv(): void {
@@ -34,9 +74,6 @@ function loadEnv(): void {
   }
 }
 loadEnv();
-
-const EMBED_MODEL = process.env.EMBED_MODEL ?? "nomic-embed-text";
-const BATCH_SIZE = 32;
 
 type ChunkInput = {
   text?: string;
@@ -172,27 +209,49 @@ async function main() {
 
   console.log("Loading chunks from", filePath);
   const chunks = loadChunks(filePath);
-  console.log("Loaded", chunks.length, "chunks. Embed model:", EMBED_MODEL);
+  console.log("Loaded", chunks.length, "chunks. Embed service:", EMBED_PATH);
 
   const client = new Client({ connectionString: databaseUrl });
   await client.connect();
 
+  const tableCheck = await client.query(
+    "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'chunks_1024'"
+  );
+  if (tableCheck.rows.length === 0) {
+    console.log("Creating table chunks_1024...");
+    await client.query(`
+      CREATE TABLE chunks_1024 (
+        id         SERIAL PRIMARY KEY,
+        content    TEXT NOT NULL,
+        embedding  vector(1024) NOT NULL,
+        metadata   JSONB,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      CREATE INDEX chunks_1024_embedding_hnsw_idx
+        ON chunks_1024 USING hnsw (embedding vector_cosine_ops)
+        WITH (m = 16, ef_construction = 64)
+    `);
+    await client.query(`
+      CREATE INDEX chunks_1024_metadata_gin_idx ON chunks_1024 USING gin (metadata)
+    `);
+    console.log("Table chunks_1024 created.");
+  }
+
   let inserted = 0;
-  for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
-    const batch = chunks.slice(i, i + BATCH_SIZE);
-    const texts = batch.map((c) => c.content);
-    const embeddings = await defaultEmbeddingProvider.embedBatch(texts, { model: EMBED_MODEL });
-    for (let j = 0; j < batch.length; j++) {
-      const content = batch[j].content;
-      const metadata = batch[j].metadata;
-      const vec = toVectorLiteral(embeddings[j]);
-      await client.query(
-        "INSERT INTO chunks (content, embedding, metadata) VALUES ($1, $2::vector, $3::jsonb)",
-        [content, vec, metadata ? JSON.stringify(metadata) : null]
-      );
-      inserted++;
+  for (let i = 0; i < chunks.length; i++) {
+    const { content, metadata } = chunks[i];
+    const embedding = await getEmbedding(content);
+    const vec = toVectorLiteral(embedding);
+    await client.query(
+      "INSERT INTO chunks_1024 (content, embedding, metadata) VALUES ($1, $2::vector(1024), $3::jsonb)",
+      [content, vec, metadata ? JSON.stringify(metadata) : null]
+    );
+    inserted++;
+    if ((i + 1) % 10 === 0 || i === chunks.length - 1) {
+      console.log("Inserted", inserted, "/", chunks.length);
     }
-    console.log("Inserted", inserted, "/", chunks.length);
   }
 
   await client.end();
